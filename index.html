@@ -178,9 +178,11 @@ async function pull(){if(!API||busy)return;
   const sig=JSON.stringify([j.trips,j.expenses]);setMode(true);if(sig===lastSig||busy)return;lastSig=sig;cache={trips:j.trips,exps:j.expenses};emit()}
  catch(e){setMode(false,e)}}
 async function push(body,apply){apply();if(!API){LS.set('sp_cache',cache);emit();return}
- emit();busy++;try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});const j=await r.json();if(!j.ok)throw new Error(j.error||'save failed')}
+ emit();busy++;try{let j;try{const r=await fetch(API+(API.includes('?')?'&':'?')+'payload='+encodeURIComponent(JSON.stringify(body))+'&t='+Date.now());j=await r.json()}catch(x){throw new Error(netHelp)}
+  if(!j.ok)throw new Error('Google Script said: '+(j.error||'save failed'))}
  finally{busy--}lastSig='';pull()}
-function setMode(ok,e){$('#mode').textContent=!API?'Offline mode: no Google Sheet connected yet, so this is saved in this browser only (see README).':ok?'Shared: everyone with this link sees the same expenses. Updates every few seconds.':'Could not reach the Google Sheet ('+(e&&e.message||'network')+'). Retrying…'}
+const netHelp='Can\'t reach the Google Script. Open your /exec link in a new tab: it should show {"ok":true…}. If it shows a sign-in page or an error, see Troubleshooting in README.';
+function setMode(ok,e){$('#mode').textContent=!API?'Offline mode: no Google Sheet connected yet, so this is saved in this browser only (see README).':ok?'Shared: everyone with this link sees the same expenses. Updates every few seconds.':(e instanceof SyntaxError||e instanceof TypeError?netHelp:'Google Script problem: '+(e&&e.message||'unknown'))+' Retrying…'}
 const store={
  watchTrips(cb){cbT=cb;emit();pull();if(API)setInterval(()=>{if(!document.hidden)pull()},8000)},
  watchExps(tid,cb){curT=tid;cbE=cb;emit()},
